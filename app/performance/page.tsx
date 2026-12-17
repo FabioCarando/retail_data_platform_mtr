@@ -1,4 +1,5 @@
 "use client";
+import { italianDate, monthStart } from "@/lib/saleDate";
 
 import Image from "next/image";
 import Link from "next/link";
@@ -69,10 +70,12 @@ const productImages: Record<string, string> = {
 };
 
 const monthFormatter = new Intl.DateTimeFormat("it-IT", {
+    timeZone: "Europe/Rome",
   month: "short",
 });
 
 const fullMonthFormatter = new Intl.DateTimeFormat("it-IT", {
+    timeZone: "Europe/Rome",
   month: "long",
   year: "numeric",
 });
@@ -83,11 +86,7 @@ function capitalize(value: string) {
   return value.charAt(0).toUpperCase() + value.slice(1);
 }
 
-function getMonthKey(date: Date) {
-  return `${date.getFullYear()}-${String(
-    date.getMonth() + 1
-  ).padStart(2, "0")}`;
-}
+
 
 export default function PerformancePage() {
   const [orders, setOrders] = useState<Order[]>([]);
@@ -97,93 +96,86 @@ export default function PerformancePage() {
   const [errorMessage, setErrorMessage] = useState("");
 
   useEffect(() => {
-    loadData();
-  }, []);
+    async function loadData() {
+      try {
+        /*
+         * Recuperiamo abbastanza storico da costruire
+         * il grafico degli ultimi 6 mesi.
+         */
+        const startDate = monthStart(-5);
 
-  async function loadData() {
-    try {
-      setLoading(true);
-      setErrorMessage("");
+        const { data: ordersData, error: ordersError } =
+          await supabase
+            .from("orders")
+            .select(`
+              id,
+              order_date,
+              total
+            `)
+            .gte(
+              "order_date",
+              startDate
+            )
+            .order("order_date", {
+              ascending: true,
+            });
 
-      /*
-       * Recuperiamo abbastanza storico da costruire
-       * il grafico degli ultimi 6 mesi.
-       */
-      const startDate = new Date();
+        if (ordersError) {
+          throw ordersError;
+        }
 
-      startDate.setDate(1);
-      startDate.setMonth(startDate.getMonth() - 5);
-      startDate.setHours(0, 0, 0, 0);
+        const loadedOrders =
+          (ordersData || []) as Order[];
 
-      const { data: ordersData, error: ordersError } =
-        await supabase
-          .from("orders")
+        setOrders(loadedOrders);
+
+        if (loadedOrders.length === 0) {
+          setOrderItems([]);
+          return;
+        }
+
+        const orderIds = loadedOrders.map(
+          (order) => order.id
+        );
+
+        const {
+          data: itemsData,
+          error: itemsError,
+        } = await supabase
+          .from("order_items")
           .select(`
             id,
-            order_date,
-            total
+            order_id,
+            product_id,
+            product_name,
+            variant,
+            category,
+            quantity,
+            unit_price
           `)
-          .gte(
-            "order_date",
-            startDate.toISOString()
-          )
-          .order("order_date", {
-            ascending: true,
-          });
+          .in("order_id", orderIds);
 
-      if (ordersError) {
-        throw ordersError;
+        if (itemsError) {
+          throw itemsError;
+        }
+
+        setOrderItems(
+          (itemsData || []) as OrderItem[]
+        );
+      } catch (error) {
+        console.error(error);
+
+        setErrorMessage(
+          (typeof error === "object" && error && "message" in error &&
+            typeof error.message === "string" && error.message) ||
+            "Errore durante il caricamento delle performance."
+        );
+      } finally {
+        setLoading(false);
       }
-
-      const loadedOrders =
-        (ordersData || []) as Order[];
-
-      setOrders(loadedOrders);
-
-      if (loadedOrders.length === 0) {
-        setOrderItems([]);
-        return;
-      }
-
-      const orderIds = loadedOrders.map(
-        (order) => order.id
-      );
-
-      const {
-        data: itemsData,
-        error: itemsError,
-      } = await supabase
-        .from("order_items")
-        .select(`
-          id,
-          order_id,
-          product_id,
-          product_name,
-          variant,
-          category,
-          quantity,
-          unit_price
-        `)
-        .in("order_id", orderIds);
-
-      if (itemsError) {
-        throw itemsError;
-      }
-
-      setOrderItems(
-        (itemsData || []) as OrderItem[]
-      );
-    } catch (error: any) {
-      console.error(error);
-
-      setErrorMessage(
-        error?.message ||
-          "Errore durante il caricamento delle performance."
-      );
-    } finally {
-      setLoading(false);
     }
-  }
+    void loadData();
+  }, []);
 
   /*
    * ULTIMI 6 MESI
@@ -192,17 +184,13 @@ export default function PerformancePage() {
   const months = useMemo(() => {
     const result: MonthlyData[] = [];
 
-    const now = new Date();
+
 
     for (let offset = 5; offset >= 0; offset--) {
-      const date = new Date(
-        now.getFullYear(),
-        now.getMonth() - offset,
-        1
-      );
+      const date = new Date(monthStart(-offset));
 
       result.push({
-        key: getMonthKey(date),
+        key: italianDate(date).slice(0, 7),
 
         label: capitalize(
           monthFormatter
@@ -220,9 +208,9 @@ export default function PerformancePage() {
     }
 
     orders.forEach((order) => {
-      const date = new Date(order.order_date);
+      const date = order.order_date;
 
-      const key = getMonthKey(date);
+      const key = italianDate(date).slice(0, 7);
 
       const month = result.find(
         (item) => item.key === key

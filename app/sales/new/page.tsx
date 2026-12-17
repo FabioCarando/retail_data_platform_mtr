@@ -1,4 +1,5 @@
 "use client";
+import { italianDate, romeTimestamp } from "@/lib/saleDate";
 
 import Image from "next/image";
 import Link from "next/link";
@@ -161,7 +162,7 @@ export default function NewSalePage() {
 
   const [isGift, setIsGift] = useState(false);
   const [receiptIssued, setReceiptIssued] = useState(false);
-  const today = new Date().toLocaleDateString("en-CA");
+  const today = italianDate();
   const [saleDate, setSaleDate] = useState(today);
   const [quantities, setQuantities] = useState<
     Record<string, number>
@@ -469,6 +470,11 @@ export default function NewSalePage() {
    */
 
   async function saveSale() {
+    if (!saleDate || saleDate > italianDate()) {
+      setErrorMessage("Seleziona una data di vendita valida, entro oggi.");
+      return;
+    }
+
     if (selectedItems.length === 0) {
       setErrorMessage(
         "Seleziona almeno un prodotto."
@@ -525,7 +531,7 @@ export default function NewSalePage() {
       } = await supabase
         .from("orders")
         .insert({
-          order_date: `${saleDate}T12:00:00`,
+          order_date: romeTimestamp(saleDate),
 
           customer:
             customer.trim() ||
@@ -662,11 +668,12 @@ export default function NewSalePage() {
       await loadInventory();
 
       setSuccess(true);
-    } catch (error: any) {
+    } catch (error) {
       console.error(error);
 
       setErrorMessage(
-        error?.message ||
+        (typeof error === "object" && error && "message" in error &&
+          typeof error.message === "string" && error.message) ||
           "Errore durante la registrazione della vendita."
       );
     } finally {
@@ -1016,7 +1023,7 @@ export default function NewSalePage() {
             onClick={resetSale}
             className="mt-7 w-full rounded-[20px] bg-[#6F2636] px-5 py-4 font-semibold text-white"
           >
-            Registra un'altra vendita
+            Registra un&apos;altra vendita
           </button>
 
           <Link
@@ -1197,6 +1204,8 @@ export default function NewSalePage() {
 
             <input
               type="date"
+              aria-label="Data vendita"
+              required
               value={saleDate}
               max={today}
               onChange={(e) =>
@@ -1511,7 +1520,7 @@ export default function NewSalePage() {
             <div className="mt-3 rounded-[18px] bg-[#F4EEE9] px-4 py-3">
 
               <p className="text-xs leading-5 text-[#6F2636]">
-                I prodotti verranno scalati normalmente dal magazzino, ma l'incasso della vendita sarà €0.
+                I prodotti verranno scalati normalmente dal magazzino, ma l&apos;incasso della vendita sarà €0.
               </p>
 
             </div>
@@ -1699,7 +1708,7 @@ export default function NewSalePage() {
           </span>
 
           <span className="font-semibold">
-            {new Date(`${saleDate}T12:00:00`).toLocaleDateString(
+            {!saleDate ? "Seleziona la data" : new Date(`${saleDate}T12:00:00`).toLocaleDateString(
               "it-IT",
               {
                 day: "2-digit",

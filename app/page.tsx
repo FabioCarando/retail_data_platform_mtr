@@ -1,3 +1,4 @@
+import { monthStart } from "@/lib/saleDate";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -47,6 +48,7 @@ type InventoryItem = {
 
 function formatDate(date: string) {
   return new Intl.DateTimeFormat("it-IT", {
+    timeZone: "Europe/Rome",
     day: "numeric",
     month: "short",
   }).format(new Date(date));
@@ -70,25 +72,9 @@ export default async function HomePage() {
    * DATE
    */
 
-  const now = new Date();
-
-  const startOfMonth = new Date(
-    now.getFullYear(),
-    now.getMonth(),
-    1
-  ).toISOString();
-
-  const startOfNextMonth = new Date(
-    now.getFullYear(),
-    now.getMonth() + 1,
-    1
-  ).toISOString();
-
-  const startOfPreviousMonth = new Date(
-    now.getFullYear(),
-    now.getMonth() - 1,
-    1
-  ).toISOString();
+  const startOfMonth = monthStart(0);
+  const startOfNextMonth = monthStart(1);
+  const startOfPreviousMonth = monthStart(-1);
 
   /*
    * ORDINI MESE CORRENTE

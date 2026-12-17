@@ -101,11 +101,12 @@ export default function InventoryPage() {
       });
 
       setQuantities(initialQuantities);
-    } catch (error: any) {
+    } catch (error) {
       console.error(error);
 
       setErrorMessage(
-        error?.message ||
+        (typeof error === "object" && error && "message" in error &&
+          typeof error.message === "string" && error.message) ||
           "Errore durante il caricamento del magazzino."
       );
     } finally {
@@ -207,11 +208,12 @@ export default function InventoryPage() {
         setSaved(false);
         setMessage("");
       }, 2500);
-    } catch (error: any) {
+    } catch (error) {
       console.error(error);
 
       setErrorMessage(
-        error?.message ||
+        (typeof error === "object" && error && "message" in error &&
+          typeof error.message === "string" && error.message) ||
           "Errore durante il salvataggio."
       );
     } finally {

@@ -7,7 +7,6 @@ import {
   ArrowLeft,
   Check,
   Euro,
-  Package,
   Save,
   Tags,
 } from "lucide-react";
@@ -99,11 +98,12 @@ export default function PricesPage() {
       });
 
       setPrices(initialPrices);
-    } catch (error: any) {
+    } catch (error) {
       console.error(error);
 
       setErrorMessage(
-        error?.message ||
+        (typeof error === "object" && error && "message" in error &&
+          typeof error.message === "string" && error.message) ||
           "Errore durante il caricamento dei prezzi."
       );
     } finally {
@@ -186,11 +186,12 @@ export default function PricesPage() {
         setSaved(false);
         setMessage("");
       }, 2500);
-    } catch (error: any) {
+    } catch (error) {
       console.error(error);
 
       setErrorMessage(
-        error?.message ||
+        (typeof error === "object" && error && "message" in error &&
+          typeof error.message === "string" && error.message) ||
           "Errore durante il salvataggio dei prezzi."
       );
     } finally {
